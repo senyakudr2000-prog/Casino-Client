@@ -1,0 +1,64 @@
+name: Build APK (from zip)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project zip (if the repo only contains Casino-Client.zip)
+        run: |
+          if [ ! -f settings.gradle.kts ]; then
+            ZIP=$(ls *.zip | head -n1)
+            echo "Unpacking $ZIP"
+            unzip -q "$ZIP" -d project
+            echo "PROJECT_DIR=project" >> "$GITHUB_ENV"
+          else
+            echo "PROJECT_DIR=." >> "$GITHUB_ENV"
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.5
+
+      - name: Unit tests (parser, trackers, round log)
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle --no-daemon :app:testDebugUnitTest
+
+      - name: Build debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle --no-daemon :app:assembleDebug
+
+      - name: Check APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          APK=$(ls app/build/outputs/apk/debug/*.apk | head -n1)
+          echo "APK: $APK"
+          ls -l "$APK"
+          unzip -l "$APK" | grep -E "tessdata/(rus|eng)\.traineddata|classes.dex|libtesseract|AndroidManifest"
+          cp "$APK" CasinoClient-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CasinoClient-apk
+          path: ${{ env.PROJECT_DIR }}/CasinoClient-debug.apk
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: ${{ env.PROJECT_DIR }}/app/build/reports/tests/
+          if-no-files-found: ignore
