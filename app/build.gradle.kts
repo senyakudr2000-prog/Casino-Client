@@ -1,9 +1,9 @@
+import java.net.URL
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
 }
-
-import java.net.URL
 
 android {
     namespace = "ru.casinoclient"
@@ -20,6 +20,7 @@ android {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.15.0")
+    implementation("androidx.appcompat:appcompat:1.7.0")
     implementation("com.google.android.material:material:1.12.0")
     implementation("cz.adaptech.tesseract4android:tesseract4android:4.7.0")
 }
